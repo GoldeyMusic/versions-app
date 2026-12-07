@@ -2442,9 +2442,10 @@ function WelcomeHome({ userProfile, currentProjectId, onSetCurrentProject, onNew
             {/* Eyebrow d'accueil — sorti de .wh-intro et placé juste
                 avant les 4 cards stats (refonte 2026-04-29). */}
             <div className="wh-eyebrow wh-eyebrow-floating wh-anim">
-              {nTitres === 1
+              {(nTitres === 1
                 ? s.home.heroEyebrowActiveSingle.replace('{name}', displayName || '')
-                : s.home.heroEyebrowActive.replace('{name}', displayName || '').replace('{n}', String(nTitres))}
+                : s.home.heroEyebrowActive.replace('{name}', displayName || '').replace('{n}', String(nTitres))
+              ).replace(/\s{2,}/g, ' ')}
             </div>
             {desktopStats}
             {/* Refonte 2026-04-30bis : projets en pleine largeur en haut,
