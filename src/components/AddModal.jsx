@@ -4,6 +4,7 @@ import useLang from '../hooks/useLang';
 import DAWS from '../constants/daws';
 import { confirmDialog } from '../lib/confirm.jsx';
 import { logProductEvent } from '../lib/productEvents';
+import { wasFirstNameAsked, markFirstNameAsked } from '../lib/firstName';
 
 // Cap audio (sync avec backend versions-api/api/analyze.js).
 // 720s = 12 min : limite anti-DJ-set qui protège l'API Fadr/Gemini.
@@ -120,6 +121,11 @@ const norm = (v) => String(v || '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' 
  *                          - { mode: 'add-version', trackId }
  *   - defaultDaw         : optionnel, DAW par défaut issu du profil
  *   - defaultProjectId   : optionnel, projet courant sur la home
+ *   - hasFirstName       : le profil a déjà un prénom (champ masqué)
+ *   - firstNameGuess     : pré-remplissage (1er mot du nom Google)
+ *   - onSaveFirstName    : (prenom) => Promise — écrit profiles.prenom
+ *   Le champ « Ton prénom » (facultatif) n'apparaît qu'une fois par
+ *   navigateur, tant que le profil n'a pas de prénom (2026-12-07).
  */
 export default function AddModal({
   onClose,
@@ -130,6 +136,9 @@ export default function AddModal({
   initialContext = null,
   defaultDaw = '',
   defaultProjectId = null,
+  hasFirstName = true,
+  firstNameGuess = '',
+  onSaveFirstName = null,
 }) {
   const { s, lang } = useLang();
   const a = s.addModal;
@@ -183,6 +192,10 @@ export default function AddModal({
   const [userBpm, setUserBpm] = useState('');
   const [moreOpen, setMoreOpen] = useState(false);
   const [launching, setLaunching] = useState(false);
+  // Prénom facultatif : décidé une fois à l'ouverture pour ne pas faire
+  // disparaître le champ en cours de saisie.
+  const [askFirstName] = useState(() => !hasFirstName && !!onSaveFirstName && !wasFirstNameAsked());
+  const [firstName, setFirstName] = useState(firstNameGuess || '');
 
   // Instrumentation (migration 058) : ouverture, fichier accepté, lancement,
   // fermeture sans lancement (= abandon). Fire-and-forget.
@@ -343,6 +356,12 @@ export default function AddModal({
       console.warn('default project creation failed', err);
     }
     if (!pid) { setLaunching(false); return; }
+
+    if (askFirstName) {
+      markFirstNameAsked();
+      const fn = firstName.trim().replace(/\s+/g, ' ').slice(0, 40);
+      if (fn) Promise.resolve(onSaveFirstName(fn)).catch((err) => console.warn('save first name failed', err));
+    }
 
     const trimmedGenre = declaredGenre.trim();
     const trimmedIntent = artisticIntent.trim();
@@ -665,6 +684,22 @@ export default function AddModal({
                 />
               </div>
             </div>
+
+            {/* Prénom facultatif — une seule fois, si le profil n'en a pas. */}
+            {askFirstName && (
+              <div className="add-mini-field">
+                <div className="add-mini-field-label">{a.firstNameLabel}</div>
+                <input
+                  className="add-mini-input"
+                  value={firstName}
+                  onChange={(e) => setFirstName(e.target.value)}
+                  placeholder={a.firstNamePlaceholder}
+                  autoComplete="given-name"
+                  maxLength={40}
+                />
+                <div className="add-mini-field-hint">{a.firstNameHint}</div>
+              </div>
+            )}
 
             {/* Projet (nouveau titre, plusieurs projets) */}
             {kind === 'new-track' && projects.length > 1 && (

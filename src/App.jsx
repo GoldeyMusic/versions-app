@@ -46,6 +46,7 @@ import ConfirmDeleteAccountScreen from "./screens/ConfirmDeleteAccountScreen";
 import ReglagesModal from "./components/ReglagesModal";
 import RenameModal from "./components/RenameModal";
 import AddModal from "./components/AddModal";
+import { guessFirstName } from './lib/firstName';
 import NoCreditsModal from "./components/NoCreditsModal";
 import ArchipelConsentToast from "./components/ArchipelConsentToast";
 import FeedbackModal from "./components/FeedbackModal";
@@ -1216,7 +1217,7 @@ function WhSearch({ projects = [], allTracks = [], onOpenProject, onOpenTrack, o
   );
 }
 
-function WelcomeHome({ userProfile, currentProjectId, onSetCurrentProject, onNewTrack, onAddVersion, onAnalyze, onSelectVersion, onOpenFiche, onPlay, onToggle, onNext, playerState, projects = [], projectsLoaded = false, onMutate, addModalOpen, setAddModalOpen, addModalCtx = null, setAddModalCtx }) {
+function WelcomeHome({ userProfile, firstNameGuess = '', onSaveFirstName = null, currentProjectId, onSetCurrentProject, onNewTrack, onAddVersion, onAnalyze, onSelectVersion, onOpenFiche, onPlay, onToggle, onNext, playerState, projects = [], projectsLoaded = false, onMutate, addModalOpen, setAddModalOpen, addModalCtx = null, setAddModalCtx }) {
   const { lang, s } = useLang();
   const pool = (fr, en) => (lang === 'en' ? en : fr);
   // Rotation des conseils : un tip distinct à chaque ouverture, sans répétition consécutive
@@ -2106,6 +2107,9 @@ function WelcomeHome({ userProfile, currentProjectId, onSetCurrentProject, onNew
           initialContext={addModalCtx}
           defaultDaw={userProfile?.default_daw || ''}
           defaultProjectId={currentProjectId}
+          hasFirstName={!!(userProfile?.prenom || '').trim()}
+          firstNameGuess={firstNameGuess}
+          onSaveFirstName={onSaveFirstName}
           onCreateProject={async (name) => {
             // Création inline depuis l'étape 'new-project-name'.
             // On retourne le projet créé pour que la modale puisse enchaîner sur l'upload si besoin.
@@ -3367,6 +3371,17 @@ function VersionsAppAuthed() {
       .then(({ data }) => { if (data) setUserProfile(data); })
       .catch(() => {});
   }, [user]);
+
+  // Prénom saisi dans la modale d'ajout (facultatif, une fois). Sert aux
+  // emails (« Salut {prénom} ») et au bandeau d'accueil.
+  const saveFirstName = async (prenom) => {
+    if (!user || !prenom) return;
+    const { error } = await supabase
+      .from('profiles')
+      .upsert({ id: user.id, prenom, updated_at: new Date().toISOString() });
+    if (error) throw error;
+    setUserProfile((prev) => ({ ...(prev || {}), prenom }));
+  };
 
   // ── Logout : reset de la route + forçage retour Home ──────
   // Après un signOut, on veut que le prochain login arrive toujours sur la
@@ -4706,6 +4721,8 @@ function VersionsAppAuthed() {
         return (
           <WelcomeHome
             userProfile={userProfile}
+            firstNameGuess={guessFirstName(user)}
+            onSaveFirstName={saveFirstName}
             currentProjectId={currentProjectId}
             onSetCurrentProject={setCurrentProjectId}
             onNewTrack={handleSidebarNewTrack}
@@ -4823,6 +4840,8 @@ function VersionsAppAuthed() {
         return (
           <WelcomeHome
             userProfile={userProfile}
+            firstNameGuess={guessFirstName(user)}
+            onSaveFirstName={saveFirstName}
             currentProjectId={currentProjectId}
             onSetCurrentProject={setCurrentProjectId}
             onNewTrack={handleSidebarNewTrack}
@@ -5407,6 +5426,9 @@ function VersionsAppAuthed() {
               initialContext={addModalCtx}
               defaultDaw={userProfile?.default_daw || ''}
               defaultProjectId={currentProjectId}
+              hasFirstName={!!(userProfile?.prenom || '').trim()}
+              firstNameGuess={guessFirstName(user)}
+              onSaveFirstName={saveFirstName}
               onCreateProject={async (name) => {
                 try {
                   const created = await createProject(name);
